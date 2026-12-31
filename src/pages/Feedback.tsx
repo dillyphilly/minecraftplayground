@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from "react";
-import { FEEDBACK_EMAIL, sendFeedback } from "../lib/feedback";
+import { ACCESS_KEY, mailLink, sendFeedback } from "../lib/feedback";
 import { useTitle } from "../lib/hooks";
 
 const KINDS = ["Feedback", "Feature request", "Something's broken"];
@@ -9,7 +9,7 @@ export function Feedback() {
   const [kind, setKind] = useState(KINDS[0]);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
-  const [trap, setTrap] = useState("");
+  const [trap, setTrap] = useState(false);
   // What went wrong, in the service's own words, so a report of it can be acted on.
   const [reason, setReason] = useState("");
   const [state, setState] = useState<"writing" | "sending" | "sent" | "failed">("writing");
@@ -17,6 +17,10 @@ export function Feedback() {
   async function send(e: SyntheticEvent) {
     e.preventDefault();
     if (!message.trim()) return;
+    if (!ACCESS_KEY) {
+      location.href = mailLink(kind, message.trim());
+      return;
+    }
     setState("sending");
     try {
       await sendFeedback({ kind, message: message.trim(), email: email.trim(), trap });
@@ -39,7 +43,7 @@ export function Feedback() {
       </main>
     );
 
-  const mail = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(`Minecraft Playground: ${kind}`)}&body=${encodeURIComponent(message)}`;
+  const mail = mailLink(kind, message);
 
   return (
     <main className="feedback" data-tool="circle">
@@ -58,11 +62,14 @@ export function Feedback() {
           Your message
           <textarea required rows={6} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} />
         </label>
-        <label>
-          Your email (optional, if you'd like a reply)
-          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <input className="trap" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        {/* A mail app already knows who's writing. */}
+        {ACCESS_KEY && (
+          <label>
+            Your email (optional, if you'd like a reply)
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+        )}
+        <input className="trap" type="checkbox" name="botcheck" tabIndex={-1} aria-hidden="true" checked={trap} onChange={(e) => setTrap(e.target.checked)} />
         {state === "failed" && (
           <p role="alert">
             That didn't send. Your message is still here, so try again, or <a href={mail}>email it instead</a>.
@@ -70,9 +77,9 @@ export function Feedback() {
           </p>
         )}
         <button type="submit" className="button primary" disabled={state === "sending"}>
-          {state === "sending" ? "Sending…" : "Send"}
+          {!ACCESS_KEY ? "Write the email" : state === "sending" ? "Sending…" : "Send"}
         </button>
-        <p className="hint">Sent by email through FormSubmit.</p>
+        <p className="hint">{ACCESS_KEY ? "Sent by email through Web3Forms." : "This opens your email app with your message filled in."}</p>
       </form>
     </main>
   );
