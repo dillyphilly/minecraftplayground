@@ -68,14 +68,17 @@ test("rows say how far to start from the centre line", () => {
   ]);
 });
 
-test("previews spring: quick at the smallest size, slowing to the largest", () => {
-  const at = (phase: number) => spring(phase * SPRING_MS);
-  expect([at(0), at(0.5), at(1)].map((v) => Math.round(v * 100) / 100)).toEqual([0, 1, 0]);
-  // Growing, each step covers less than the one before. Shrinking mirrors it.
-  const steps = [0, 1, 2, 3, 4].map((i) => at((i + 1) / 10) - at(i / 10));
-  expect(steps).toEqual([...steps].sort((a, b) => b - a));
-  expect(at(0.8)).toBeCloseTo(at(0.2));
-  for (let ms = 0; ms < 2 * SPRING_MS; ms += 16) expect(Math.abs(spring(ms + 16) - spring(ms))).toBeLessThan(0.02);
+test("previews spring: launch, overshoot, settle, then drop and rebound", () => {
+  const frames = Array.from({ length: SPRING_MS }, (_, ms) => spring(ms));
+  expect(frames[0]).toBe(0);
+  expect(spring(SPRING_MS * 0.55)).toBeCloseTo(1);
+  expect(Math.max(...frames)).toBeGreaterThan(1.03);
+  expect(Math.max(...frames)).toBeLessThan(1.05);
+  expect(Math.min(...frames)).toBeGreaterThanOrEqual(0);
+  // Quickest at the bottom, on the way out and on the way in.
+  expect(frames[16]).toBeGreaterThan(0.03);
+  expect(frames[SPRING_MS - 16]).toBeGreaterThan(0.02);
+  for (let ms = 0; ms < 2 * SPRING_MS; ms += 16) expect(Math.abs(spring(ms + 16) - spring(ms))).toBeLessThan(0.05);
 });
 
 test("a saved build is recognised by its settings, and only takes its own place", () => {

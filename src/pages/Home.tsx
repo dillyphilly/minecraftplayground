@@ -52,13 +52,15 @@ function Door(props: { href: string; tool: string; name: string; text: string; c
 }
 
 const odd = (n: number) => 2 * Math.round((n - 1) / 2) + 1;
-/** Shapes grow from 5 to 21 blocks across, in a window 22 blocks wide. */
-const shapeAcross = (air: number) => 5 + (WIDEST - 5) * air;
+/** Shapes grow from 1 to 21 blocks across, in a window 22 blocks wide: room to overshoot. */
+const shapeAcross = (air: number) => 1 + (WIDEST - 1) * air;
+const shapeSize = (across: number) => Math.min(WIDEST, odd(across));
+const SHARPEST = 44;
 
 function CirclePreview() {
   const frame = useCallback((air: number) => {
     const across = shapeAcross(air);
-    const size = odd(across);
+    const size = shapeSize(across);
     return { size, width: across / (WIDEST + 1), plan: () => shapePlan(makeCircle(size)) };
   }, []);
   return <Preview frame={frame} />;
@@ -67,7 +69,7 @@ function CirclePreview() {
 function DomePreview() {
   const frame = useCallback((air: number) => {
     const across = shapeAcross(air);
-    const size = odd(across);
+    const size = shapeSize(across);
     return { size, width: across / (WIDEST + 1), plan: () => shapePlan(domeSection(makeDome(size), 1)) };
   }, []);
   return <Preview frame={frame} grounded />;
@@ -88,10 +90,10 @@ function PicturePreview() {
     () =>
       picture &&
       ((air: number) => {
-        const size = Math.round(8 + 36 * air);
+        const size = Math.min(SHARPEST, Math.max(1, Math.round(1 + (SHARPEST - 1) * air)));
         return {
           size,
-          width: 0.4 + 0.6 * air,
+          width: shapeAcross(air) / (WIDEST + 1),
           plan: () => mosaicPlan(makeMosaic(samplePicture(picture, size), BLOCKS), atlas),
         };
       }),

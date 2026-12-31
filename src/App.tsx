@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
+import { Feedback } from "./pages/Feedback";
 import { Home } from "./pages/Home";
 import { NotFound } from "./pages/NotFound";
 import { CircleTool } from "./tools/CircleTool";
@@ -21,9 +22,13 @@ export function App() {
         <Route path="/circle" component={CircleTool} />
         <Route path="/dome" component={DomeTool} />
         <Route path="/image" component={PictureTool} />
+        <Route path="/feedback" component={Feedback} />
         <Route component={NotFound} />
       </Switch>
       <footer className="footer">
+        <p>
+          <Link href="/feedback">Send feedback or request a feature</Link>
+        </p>
         Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
       </footer>
     </Router>

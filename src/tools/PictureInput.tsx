@@ -5,20 +5,33 @@ import sampleUrl from "./sample.png";
 interface PictureInputProps {
   picture: HTMLCanvasElement | null;
   onChange: (picture: HTMLCanvasElement | null) => void;
+  loading: boolean;
+  onLoading: (loading: boolean) => void;
 }
 
-export function PictureInput({ picture, onChange }: PictureInputProps) {
+export function PictureInput({ picture, onChange, loading, onLoading }: PictureInputProps) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  /** Only the latest choice counts, however long an earlier one takes. */
+  const latest = useRef(0);
+
   async function open(load: Promise<HTMLCanvasElement>) {
+    const turn = ++latest.current;
+    onLoading(true);
+    setFailed(false);
     try {
-      onChange(await load);
-      setFailed(false);
+      const next = await load;
+      // Matching blocks holds up the page, so let the spinner appear first.
+      await painted();
+      if (turn !== latest.current) return;
+      onChange(next);
     } catch {
+      if (turn !== latest.current) return;
       setFailed(true);
     }
+    onLoading(false);
   }
 
   const openRef = useRef(open);
@@ -52,13 +65,20 @@ export function PictureInput({ picture, onChange }: PictureInputProps) {
         if (file) void open(loadPictureFile(file));
       }}
     >
-      {picture && <Thumbnail picture={picture} />}
+      {loading ? (
+        <p className="loading" role="status">
+          <span className="spinner" aria-hidden="true" />
+          Loading picture…
+        </p>
+      ) : (
+        picture && <Thumbnail picture={picture} />
+      )}
       <div className="picture-buttons">
         <button type="button" className={picture ? "button" : "button primary"} onClick={() => input.current?.click()}>
           {picture ? "Change picture" : "Choose a picture"}
         </button>
         {picture ? (
-          <button type="button" className="button" onClick={() => onChange(null)}>
+          <button type="button" className="button" disabled={loading} onClick={() => onChange(null)}>
             Remove
           </button>
         ) : (
@@ -87,6 +107,9 @@ export function PictureInput({ picture, onChange }: PictureInputProps) {
     </div>
   );
 }
+
+/** Resolves once the browser has had a chance to draw. */
+const painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
 
 function Thumbnail({ picture }: { picture: HTMLCanvasElement }) {
   const ref = useRef<HTMLCanvasElement>(null);

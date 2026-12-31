@@ -52,6 +52,7 @@ function usePicture() {
 export function PictureTool() {
   useTitle("Pictures | Minecraft Playground");
   const { picture, id, change } = usePicture();
+  const [loading, setLoading] = useState(false);
   const [size, setSize] = useUrlNumber("r", 48, 1, MAX_MOSAIC);
   const [filter, setFilter] = useState<BlockFilter>(() => readStored("filter", NO_FILTER));
   const [view, setView] = useView<"plan" | "build">("plan");
@@ -80,7 +81,7 @@ export function PictureTool() {
     <main className="tool" data-tool="picture">
       <section className="tool-size">
         <h1>Picture</h1>
-        <PictureInput picture={picture} onChange={change} />
+        <PictureInput picture={picture} onChange={change} loading={loading} onLoading={setLoading} />
         {picture && (
           <NumberField
             label="Blocks along the longest side"
@@ -91,7 +92,7 @@ export function PictureTool() {
           />
         )}
       </section>
-      <section className="tool-plan" aria-label="Plan">
+      <section className="tool-plan" aria-label="Plan" aria-busy={loading}>
         {picture && mosaic && plan && settings ? (
           <>
             <div className="tool-bar">

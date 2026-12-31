@@ -1,0 +1,75 @@
+import { useState, type SyntheticEvent } from "react";
+import { FEEDBACK_EMAIL, sendFeedback } from "../lib/feedback";
+import { useTitle } from "../lib/hooks";
+
+const KINDS = ["Feedback", "Feature request", "Something's broken"];
+
+export function Feedback() {
+  useTitle("Feedback | Minecraft Playground");
+  const [kind, setKind] = useState(KINDS[0]);
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [trap, setTrap] = useState("");
+  const [state, setState] = useState<"writing" | "sending" | "sent" | "failed">("writing");
+
+  async function send(e: SyntheticEvent) {
+    e.preventDefault();
+    if (!message.trim()) return;
+    setState("sending");
+    try {
+      await sendFeedback({ kind, message: message.trim(), email: email.trim(), trap });
+      setMessage("");
+      setState("sent");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  if (state === "sent")
+    return (
+      <main className="feedback" data-tool="circle">
+        <h1>Thanks, it's sent</h1>
+        <p role="status">Dylan reads every one.</p>
+        <button type="button" className="button" onClick={() => setState("writing")}>
+          Send another
+        </button>
+      </main>
+    );
+
+  const mail = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(`Minecraft Playground: ${kind}`)}&body=${encodeURIComponent(message)}`;
+
+  return (
+    <main className="feedback" data-tool="circle">
+      <h1>Feedback</h1>
+      <p>Tell me what works, what doesn't, or what you'd like next.</p>
+      <form onSubmit={send}>
+        <fieldset className="chips">
+          <legend>What's it about?</legend>
+          {KINDS.map((k) => (
+            <button key={k} type="button" className="chip" aria-pressed={k === kind} onClick={() => setKind(k)}>
+              {k}
+            </button>
+          ))}
+        </fieldset>
+        <label>
+          Your message
+          <textarea required rows={6} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </label>
+        <label>
+          Your email (optional, if you'd like a reply)
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <input className="trap" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        {state === "failed" && (
+          <p role="alert">
+            That didn't send. Your message is still here, so try again, or <a href={mail}>email it instead</a>.
+          </p>
+        )}
+        <button type="submit" className="button primary" disabled={state === "sending"}>
+          {state === "sending" ? "Sending…" : "Send"}
+        </button>
+        <p className="hint">Sent by email through FormSubmit.</p>
+      </form>
+    </main>
+  );
+}
