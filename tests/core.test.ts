@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildId, placeFor } from "../src/lib/builds";
-import { pingPong } from "../src/lib/pingPong";
+import { BREATH_MS, breath } from "../src/lib/breath";
 import { makeCircle } from "../src/core/circle";
 import { quarterGuide } from "../src/core/steps";
 import { BLOCKS, NO_FILTER, excludeBlock, filterBlocks, restoreBlock, toggleMaterial } from "../src/core/blocks";
@@ -68,8 +68,13 @@ test("rows say how far to start from the centre line", () => {
   ]);
 });
 
-test("the home page animation never pauses at either end", () => {
-  expect([0, 1, 2, 3, 4, 5, 6, 7].map((t) => pingPong(t, 4))).toEqual([0, 1, 2, 3, 2, 1, 0, 1]);
+test("previews breathe: ease in, hold, ease out, smoothly", () => {
+  const at = (phase: number) => breath(phase * BREATH_MS);
+  expect([at(0), at(0.45), at(0.9999)].map((v) => Math.round(v * 100) / 100)).toEqual([0, 1, 0]);
+  // Slow at the turns, quick in between, and never a jump.
+  expect(at(0.05)).toBeLessThan(0.05);
+  expect(at(0.21)).toBeCloseTo(0.5);
+  for (let ms = 0; ms < 2 * BREATH_MS; ms += 16) expect(Math.abs(breath(ms + 16) - breath(ms))).toBeLessThan(0.02);
 });
 
 test("a saved build is recognised by its settings, and only takes its own place", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { BLOCKS } from "../core/blocks";
 import { makeCircle } from "../core/circle";
@@ -6,7 +6,7 @@ import { domeSection, makeDome } from "../core/dome";
 import { makeMosaic } from "../core/mosaic";
 import { MyBuilds } from "./MyBuilds";
 import { useDarkMode, useReducedMotion, useTitle } from "../lib/hooks";
-import { pingPong } from "../lib/pingPong";
+import { breath } from "../lib/breath";
 import { useAtlas } from "../plan/atlas";
 import { mosaicPlan, paint, readPalette, shapePlan, type Plan } from "../plan/plan";
 import { loadPicture, samplePicture } from "../tools/picture";
@@ -51,41 +51,31 @@ function Door(props: { href: string; tool: string; name: string; text: string; c
   );
 }
 
-/** Time spent on each size. */
-const FRAME_MS = 180;
-
-/** Steps back and forth through 0..steps-1. Holds still for people who prefer less motion. */
-function useBreathing(steps: number, rest: number): number {
-  const still = useReducedMotion();
-  const [tick, setTick] = useState(rest);
-  useEffect(() => {
-    if (still) return;
-    const timer = setInterval(() => setTick((t) => t + 1), FRAME_MS);
-    return () => clearInterval(timer);
-  }, [still]);
-  return still ? rest : pingPong(tick, steps);
-}
-
-const odd = (step: number) => 3 + step * 2;
-const SHAPE_STEPS = (WIDEST - 3) / 2 + 1;
+const odd = (n: number) => 2 * Math.round((n - 1) / 2) + 1;
+/** Shapes grow from 5 to 21 blocks across, in a window 22 blocks wide. */
+const shapeAcross = (air: number) => 5 + (WIDEST - 5) * air;
 
 function CirclePreview() {
-  const step = useBreathing(SHAPE_STEPS, SHAPE_STEPS - 1);
-  const plan = useMemo(() => shapePlan(makeCircle(odd(step))), [step]);
-  return <Preview plan={plan} across={WIDEST + 1} />;
+  const frame = useCallback((air: number) => {
+    const across = shapeAcross(air);
+    const size = odd(across);
+    return { size, width: across / (WIDEST + 1), plan: () => shapePlan(makeCircle(size)) };
+  }, []);
+  return <Preview frame={frame} />;
 }
 
 function DomePreview() {
-  const step = useBreathing(SHAPE_STEPS, SHAPE_STEPS - 1);
-  const plan = useMemo(() => shapePlan(domeSection(makeDome(odd(step)), 1)), [step]);
-  return <Preview plan={plan} across={WIDEST + 1} grounded />;
+  const frame = useCallback((air: number) => {
+    const across = shapeAcross(air);
+    const size = odd(across);
+    return { size, width: across / (WIDEST + 1), plan: () => shapePlan(domeSection(makeDome(size), 1)) };
+  }, []);
+  return <Preview frame={frame} grounded />;
 }
 
 function PicturePreview() {
   const atlas = useAtlas();
   const [picture, setPicture] = useState<HTMLCanvasElement | null>(null);
-  const step = useBreathing(10, 7);
-  const size = [4, 6, 8, 11, 12, 16, 22, 24, 33, 44][step];
   useEffect(() => {
     let live = true;
     loadPicture(sampleUrl).then((canvas) => live && setPicture(canvas), () => {});
@@ -93,29 +83,74 @@ function PicturePreview() {
       live = false;
     };
   }, []);
-  const plan = useMemo(
-    () => picture && mosaicPlan(makeMosaic(samplePicture(picture, size), BLOCKS), atlas),
-    [picture, size, atlas],
+  // Grows in size and sharpens together.
+  const frame = useMemo(
+    () =>
+      picture &&
+      ((air: number) => {
+        const size = Math.round(8 + 36 * air);
+        return {
+          size,
+          width: 0.4 + 0.6 * air,
+          plan: () => mosaicPlan(makeMosaic(samplePicture(picture, size), BLOCKS), atlas),
+        };
+      }),
+    [picture, atlas],
   );
-  return <Preview plan={plan} across={size} />;
+  return <Preview frame={frame} />;
 }
 
-function Preview({ plan, across, grounded }: { plan: Plan | null; across: number; grounded?: boolean }) {
+interface Frame {
+  /** Plan size in blocks: each is drawn once and reused. */
+  size: number;
+  /** How much of the window's width it fills right now. */
+  width: number;
+  plan: () => Plan;
+}
+
+/** A window that breathes. It holds still, full, for people who prefer less motion. */
+function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; grounded?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dark = useDarkMode();
+  const still = useReducedMotion();
+
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx || !plan) return;
+    if (!canvas || !ctx || !frame) return;
     canvas.width = canvas.height = HOLE * 2;
-    const size = (HOLE * 2) / across;
-    const palette = readPalette(canvas);
-    ctx.fillStyle = palette.board;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const left = Math.round(((across - plan.width) / 2) * size);
-    const top = grounded ? canvas.height - plan.height * size : ((across - plan.height) / 2) * size;
-    ctx.translate(left, Math.round(top));
-    paint(ctx, plan, { col: 0, row: 0, cols: plan.width, rows: plan.height }, size, { ...palette, line: "transparent" });
-  }, [plan, across, grounded, dark]);
+    const palette = { ...readPalette(canvas), line: "transparent" };
+    const drawn = new Map<number, HTMLCanvasElement>();
+
+    const render = ({ size, plan: make }: Frame) => {
+      let image = drawn.get(size);
+      if (!image) {
+        const plan = make();
+        const cell = Math.floor((HOLE * 2) / plan.width);
+        image = document.createElement("canvas");
+        image.width = plan.width * cell;
+        image.height = plan.height * cell;
+        paint(image.getContext("2d")!, plan, { col: 0, row: 0, cols: plan.width, rows: plan.height }, cell, palette);
+        drawn.set(size, image);
+      }
+      return image;
+    };
+
+    let request = 0;
+    const tick = (now: number) => {
+      const next = frame(still ? 1 : breath(now));
+      const image = render(next);
+      const width = next.width * canvas.width;
+      const height = (width * image.height) / image.width;
+      const top = grounded ? canvas.height - height : (canvas.height - height) / 2;
+      ctx.fillStyle = palette.board;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, (canvas.width - width) / 2, top, width, height);
+      if (!still) request = requestAnimationFrame(tick);
+    };
+    tick(performance.now());
+    return () => cancelAnimationFrame(request);
+  }, [frame, grounded, dark, still]);
+
   return <canvas ref={ref} className="hole" aria-hidden="true" />;
 }
