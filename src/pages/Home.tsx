@@ -5,6 +5,7 @@ import { makeCircle } from "../core/circle";
 import { domeSection, makeDome } from "../core/dome";
 import { makeMosaic } from "../core/mosaic";
 import { useDarkMode, useReducedMotion, useTitle } from "../lib/hooks";
+import { pingPong } from "../lib/pingPong";
 import { useAtlas } from "../plan/atlas";
 import { mosaicPlan, paint, readPalette, shapePlan, type Plan } from "../plan/plan";
 import { loadPicture, samplePicture } from "../tools/picture";
@@ -48,20 +49,19 @@ function Door(props: { href: string; tool: string; name: string; text: string; c
   );
 }
 
-/** Eases back and forth through 0..steps-1. Holds still for people who prefer less motion. */
+/** Time spent on each size. */
+const FRAME_MS = 180;
+
+/** Steps back and forth through 0..steps-1. Holds still for people who prefer less motion. */
 function useBreathing(steps: number, rest: number): number {
   const still = useReducedMotion();
-  const [step, setStep] = useState(rest);
+  const [tick, setTick] = useState(rest);
   useEffect(() => {
     if (still) return;
-    const started = performance.now();
-    const timer = setInterval(() => {
-      const phase = ((performance.now() - started) / 9000) * 2 * Math.PI;
-      setStep(Math.round((0.5 - 0.5 * Math.cos(phase + Math.PI)) * (steps - 1)));
-    }, 80);
+    const timer = setInterval(() => setTick((t) => t + 1), FRAME_MS);
     return () => clearInterval(timer);
-  }, [steps, still]);
-  return still ? rest : step;
+  }, [still]);
+  return still ? rest : pingPong(tick, steps);
 }
 
 const odd = (step: number) => 3 + step * 2;

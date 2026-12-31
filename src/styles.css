@@ -160,7 +160,7 @@ input[type="range"]::-moz-range-thumb {
 
 .level-picker > label strong { font: 700 1.25rem var(--display); }
 .section { display: grid; place-items: center; }
-.section canvas { cursor: ns-resize; touch-action: none; }
+.section canvas { cursor: ns-resize; touch-action: pan-y; }
 .level-row { margin-top: .5rem; }
 
 .view-switch { display: flex; border: 1.5px solid var(--text); }

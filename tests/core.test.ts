@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { pingPong } from "../src/lib/pingPong";
 import { makeCircle } from "../src/core/circle";
 import { quarterGuide } from "../src/core/steps";
 import { BLOCKS, NO_FILTER, excludeBlock, filterBlocks, restoreBlock, toggleMaterial } from "../src/core/blocks";
@@ -64,4 +65,8 @@ test("rows say how far to start from the centre line", () => {
     [1, 2],
     [1, 2],
   ]);
+});
+
+test("the home page animation never pauses at either end", () => {
+  expect([0, 1, 2, 3, 4, 5, 6, 7].map((t) => pingPong(t, 4))).toEqual([0, 1, 2, 3, 2, 1, 0, 1]);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { clamp, useDarkMode, useSize } from "../lib/hooks";
 import { paint, readPalette, type Area, type Emphasis, type Plan } from "./plan";
 
@@ -31,6 +31,7 @@ export function Board({ plan, label, area, emphasis }: BoardProps) {
   const { width, height } = useSize(frame);
   const dark = useDarkMode();
   const [pointer, setPointer] = useState<Pointer | null>(null);
+  const touched = useRef(false);
 
   const view = useMemo(
     () => area ?? { col: 0, row: 0, cols: plan.width, rows: plan.height },
@@ -80,7 +81,7 @@ export function Board({ plan, label, area, emphasis }: BoardProps) {
     return () => document.removeEventListener("pointerdown", close);
   }, [touching]);
 
-  function track(e: PointerEvent<HTMLCanvasElement>) {
+  function show(e: MouseEvent<HTMLCanvasElement>, touch: boolean) {
     const canvasBox = e.currentTarget.getBoundingClientRect();
     const frameBox = frame.current!.getBoundingClientRect();
     setPointer({
@@ -88,9 +89,11 @@ export function Board({ plan, label, area, emphasis }: BoardProps) {
       row: view.row + clamp(Math.floor((e.clientY - canvasBox.top) / cssSize), 0, view.rows - 1),
       x: e.clientX - frameBox.left,
       y: e.clientY - frameBox.top,
-      touch: e.pointerType !== "mouse",
+      touch,
     });
   }
+
+  const hover = (e: PointerEvent<HTMLCanvasElement>) => e.pointerType === "mouse" && show(e, false);
 
   const loupeStyle = spot && {
     left: clamp(spot.x - LOUPE_PX / 2, 0, Math.max(0, width - LOUPE_PX)),
@@ -105,8 +108,15 @@ export function Board({ plan, label, area, emphasis }: BoardProps) {
         role="img"
         aria-label={label}
         style={{ width: view.cols * cssSize, height: view.rows * cssSize }}
-        onPointerDown={track}
-        onPointerMove={track}
+        // A finger has to tap. Browsers don't send a click for a swipe, so scrolling is left alone.
+        onPointerDown={(e) => {
+          touched.current = e.pointerType !== "mouse";
+          hover(e);
+        }}
+        onPointerMove={hover}
+        onClick={(e) => touched.current && show(e, true)}
+        // The browser cancels the touch when it starts scrolling: get out of the way.
+        onPointerCancel={() => setPointer(null)}
         onPointerLeave={(e) => e.pointerType === "mouse" && setPointer(null)}
       />
       {spot && loupeStyle && (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { domeSection, type Dome } from "../core/dome";
 import { clamp, useDarkMode, useSize } from "../lib/hooks";
 import { paint, readPalette, shapePlan } from "../plan/plan";
@@ -9,7 +9,7 @@ interface LevelPickerProps {
   onChange: (level: number) => void;
 }
 
-/** The dome cut in half. Drag up and down it, or use the slider, to choose a level. */
+/** The dome cut in half. Tap or click a level, or use the slider, to choose a level. */
 export function LevelPicker({ dome, level, onChange }: LevelPickerProps) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -31,9 +31,7 @@ export function LevelPicker({ dome, level, onChange }: LevelPickerProps) {
     );
   }, [plan, size, width, dome, level, dark]);
 
-  function pick(e: PointerEvent<HTMLCanvasElement>) {
-    if (e.type === "pointermove" && e.buttons === 0) return;
-    if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
+  function pick(e: MouseEvent<HTMLCanvasElement>) {
     const box = e.currentTarget.getBoundingClientRect();
     const row = Math.floor(((e.clientY - box.top) / box.height) * dome.levels);
     onChange(clamp(dome.levels - row, 1, dome.levels));
@@ -49,8 +47,14 @@ export function LevelPicker({ dome, level, onChange }: LevelPickerProps) {
           ref={canvas}
           aria-hidden="true"
           style={{ width: (plan.width * size) / ratio, height: (plan.height * size) / ratio }}
-          onPointerDown={pick}
-          onPointerMove={pick}
+          // Mouse can drag; touch taps, so swiping over the dome still scrolls the page.
+          onPointerDown={(e) => {
+            if (e.pointerType !== "mouse") return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pick(e);
+          }}
+          onPointerMove={(e) => e.pointerType === "mouse" && e.buttons > 0 && pick(e)}
+          onClick={pick}
         />
       </div>
       <div className="level-row">
