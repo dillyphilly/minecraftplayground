@@ -1,33 +1,56 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import HomePage from "./pages/HomePage";
-import CirclePage from "./pages/CirclePage";
-import DomePage from "./pages/DomePage";
-import NavBar from "./components/NavBar";
-import { ResponsiveDesignProvider } from "./contexts/ReponsiveDesignContext";
-import ImagePage from "./pages/ImagePage";
-import { useResponsiveDesign } from "./contexts/useResponsiveDesign";
+import { useEffect } from "react";
+import { Link, Route, Router, Switch, useLocation } from "wouter";
+import { Home } from "./pages/Home";
+import { NotFound } from "./pages/NotFound";
+import { CircleTool } from "./tools/CircleTool";
+import { DomeTool } from "./tools/DomeTool";
+import { PictureTool } from "./tools/PictureTool";
 
-export default function App() {
+const TOOLS = [
+  { path: "/circle", name: "Circles", tool: "circle" },
+  { path: "/dome", name: "Domes", tool: "dome" },
+  { path: "/image", name: "Pictures", tool: "picture" },
+];
+
+export function App() {
   return (
-    <ResponsiveDesignProvider>
-      <Routing />
-    </ResponsiveDesignProvider>
+    <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+      <Header />
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/circle" component={CircleTool} />
+        <Route path="/dome" component={DomeTool} />
+        <Route path="/image" component={PictureTool} />
+        <Route component={NotFound} />
+      </Switch>
+      <footer className="footer">
+        Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+      </footer>
+    </Router>
   );
 }
 
-function Routing() {
-  const { onMobile } = useResponsiveDesign()
-
+function Header() {
+  const [path] = useLocation();
+  useEffect(() => scrollTo(0, 0), [path]);
   return (
-    <Router>
-      {!onMobile && <NavBar />}
-
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/circle" element={<CirclePage />} />
-        <Route path="/dome" element={<DomePage />} />
-        <Route path="/image" element={<ImagePage />} />
-      </Routes>
-    </Router>
+    <header className="header">
+      <Link href="/" className="brand" aria-label="Minecraft Playground home">
+        <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="36" height="36" />
+        <span>Minecraft Playground</span>
+      </Link>
+      <nav aria-label="Tools">
+        {TOOLS.map(({ path: href, name, tool }) => (
+          <Link
+            key={href}
+            href={href}
+            data-tool={tool}
+            aria-current={path.replace(/\/$/, "") === href ? "page" : undefined}
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+    </header>
   );
 }
