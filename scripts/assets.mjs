@@ -26,11 +26,28 @@ await sharp({
   .png({ compressionLevel: 9 })
   .toFile(path("src/plan/atlas.png"));
 
-const logo = await readFile(path("assets/logo.svg"));
+// The header logo has a light frame so it shows on the dark bar. Phones and
+// browser tabs round off their own icons, so those get the art edge to edge.
+const logo = await readFile(path("assets/logo.svg"), "utf8");
 await writeFile(path("public/logo.svg"), logo);
+const icon = logo
+  .replace('viewBox="-1 -1 14 14"', 'viewBox="0 0 12 12"')
+  .replace(/<path fill="#F3F8FA"[^>]*\/>/, "");
+await writeFile(path("public/icon.svg"), icon);
+
+const render = (size) =>
+  sharp(Buffer.from(icon), { density: 72 * Math.ceil(size / 12) })
+    .resize(size, size, { kernel: "nearest" })
+    .flatten({ background: "#17303B" });
 for (const [name, size] of [["icon-192", 192], ["icon-512", 512], ["apple-touch-icon", 180]]) {
-  await sharp(logo, { density: 72 * (size / 14) }).resize(size, size, { kernel: "nearest" }).png().toFile(path(`public/${name}.png`));
+  await render(size).png().toFile(path(`public/${name}.png`));
 }
+
+// The wide picture shown when the link is shared.
+await sharp({ create: { width: 1200, height: 630, channels: 3, background: "#17303B" } })
+  .composite([{ input: await render(624).png().toBuffer(), left: 288, top: 3 }])
+  .png()
+  .toFile(path("public/share.png"));
 
 const sample = await readFile(path("assets/sample.svg"));
 await sharp(sample, { density: 600 }).resize(384, 384).png({ palette: true }).toFile(path("src/tools/sample.png"));

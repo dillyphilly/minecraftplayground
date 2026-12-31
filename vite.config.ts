@@ -11,8 +11,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["logo.svg", "apple-touch-icon.png"],
+      includeAssets: ["logo.svg", "icon.svg", "apple-touch-icon.png"],
       workbox: {
+        globIgnores: ["share.png"],
         globPatterns: ["index.html", "**/*.{js,css,png,svg}", "**/*-latin-wght-normal-*.woff2"],
       },
       manifest: {
