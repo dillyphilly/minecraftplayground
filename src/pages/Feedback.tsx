@@ -52,12 +52,12 @@ export function Feedback() {
           ))}
         </fieldset>
         <label>
-          Your message
-          <textarea required rows={6} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} />
-        </label>
-        <label>
           Your email
           <input type="email" required maxLength={200} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Your message
+          <textarea required rows={6} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} />
         </label>
         <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} />
         {state === "failed" && (
