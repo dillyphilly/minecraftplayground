@@ -1,19 +1,31 @@
-/** One bounce: up from the smallest size and back down to it. */
+/** One cycle of the home page previews: smallest to largest and back. */
 export const SPRING_MS = 3200;
-const RISE = 0.55;
-/** How hard it overshoots the largest size: 1.1 is a little under 5%. */
-const PEP = 1.1;
 
 /**
- * How far the previews are stretched at a given time: 0 is smallest, 1 is full.
- * They launch off the smallest size, overshoot and settle back to full, then drop,
- * gaining speed until they rebound.
+ * How far along the previews are: 0 is smallest, 1 is largest. Quickest off the
+ * smallest, easing toward the largest, and straight back without pausing there.
  */
 export function spring(ms: number): number {
   const phase = (ms % SPRING_MS) / SPRING_MS;
-  if (phase < RISE) {
-    const t = phase / RISE - 1;
-    return 1 + (PEP + 1) * t ** 3 + PEP * t ** 2;
-  }
-  return 1 - ((phase - RISE) / (1 - RISE)) ** 2.4;
+  const t = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+  return (t * (7 - 2 * t)) / 5;
+}
+
+/**
+ * The dome takes turns. It grows once, then repeats: climb its levels and come back
+ * down at full size, then shrink and grow again at ground level. `size` and `level`
+ * both run from 0 to 1.
+ */
+export function domeTurn(ms: number): { size: number; level: number } {
+  const sinceFull = ms - SPRING_MS / 2;
+  const climbing = sinceFull >= 0 && Math.floor(sinceFull / SPRING_MS) % 2 === 0;
+  return climbing ? { size: 1, level: 1 - spring(ms) } : { size: spring(ms), level: 0 };
+}
+
+/**
+ * A preview's width in blocks: odd numbers from 1 to `max`. The end sizes get half a
+ * step each way, so turning around takes no longer than passing through a size.
+ */
+export function blocksAt(air: number, max: number): number {
+  return 1 + 2 * Math.round((air * (max - 1)) / 2);
 }

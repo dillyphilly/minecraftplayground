@@ -1,5 +1,5 @@
 /** The site has no server, so FormSubmit (formsubmit.co) turns the form into an email. */
-export const FEEDBACK_EMAIL = "dylan@dillyphilly.dev";
+export const FEEDBACK_EMAIL = "dphillips072402@gmail.com";
 
 export interface Feedback {
   kind: string;

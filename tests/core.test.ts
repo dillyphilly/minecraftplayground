@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildId, placeFor } from "../src/lib/builds";
-import { SPRING_MS, spring } from "../src/lib/spring";
+import { SPRING_MS, blocksAt, domeTurn, spring } from "../src/lib/spring";
 import { makeCircle } from "../src/core/circle";
 import { quarterGuide } from "../src/core/steps";
 import { BLOCKS, NO_FILTER, excludeBlock, filterBlocks, restoreBlock, toggleMaterial } from "../src/core/blocks";
@@ -68,17 +68,24 @@ test("rows say how far to start from the centre line", () => {
   ]);
 });
 
-test("previews spring: launch, overshoot, settle, then drop and rebound", () => {
-  const frames = Array.from({ length: SPRING_MS }, (_, ms) => spring(ms));
-  expect(frames[0]).toBe(0);
-  expect(spring(SPRING_MS * 0.55)).toBeCloseTo(1);
-  expect(Math.max(...frames)).toBeGreaterThan(1.03);
-  expect(Math.max(...frames)).toBeLessThan(1.05);
-  expect(Math.min(...frames)).toBeGreaterThanOrEqual(0);
-  // Quickest at the bottom, on the way out and on the way in.
-  expect(frames[16]).toBeGreaterThan(0.03);
-  expect(frames[SPRING_MS - 16]).toBeGreaterThan(0.02);
-  for (let ms = 0; ms < 2 * SPRING_MS; ms += 16) expect(Math.abs(spring(ms + 16) - spring(ms))).toBeLessThan(0.05);
+test("previews move without pausing at the largest size", () => {
+  const at = (phase: number) => spring(phase * SPRING_MS);
+  expect([at(0), at(0.5), at(1)]).toEqual([0, 1, 0]);
+  // Faster off the smallest than into the largest, but still moving when it turns.
+  expect(at(0.05)).toBeGreaterThan(at(0.5) - at(0.45));
+  expect(at(0.5) - at(0.49)).toBeGreaterThan(0.01);
+  const sizes = Array.from({ length: SPRING_MS }, (_, ms) => blocksAt(spring(ms), 25));
+  expect(new Set(sizes)).toEqual(new Set([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25]));
+  expect(sizes.filter((n) => n === 25).length).toBeLessThan(250);
+});
+
+test("the dome preview grows, then takes turns changing level and size", () => {
+  const at = (cycles: number) => domeTurn(cycles * SPRING_MS);
+  expect(at(0)).toEqual({ size: 0, level: 0 });
+  expect(at(0.5)).toEqual({ size: 1, level: 0 });
+  expect(at(1)).toEqual({ size: 1, level: 1 });
+  expect(at(2)).toEqual({ size: 0, level: 0 });
+  expect(at(3)).toEqual({ size: 1, level: 1 });
 });
 
 test("a saved build is recognised by its settings, and only takes its own place", () => {

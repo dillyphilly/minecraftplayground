@@ -2,21 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { BLOCKS } from "../core/blocks";
 import { makeCircle } from "../core/circle";
-import { domeSection, makeDome } from "../core/dome";
+import { domeLevelPlan, domeLevels, makeDome } from "../core/dome";
 import { makeMosaic } from "../core/mosaic";
 import { MyBuilds } from "./MyBuilds";
 import { useDarkMode, useReducedMotion, useTitle } from "../lib/hooks";
-import { spring } from "../lib/spring";
-import { useAtlas } from "../plan/atlas";
+import { SPRING_MS, blocksAt, domeTurn, spring } from "../lib/spring";
 import { mosaicPlan, paint, readPalette, shapePlan, type Plan } from "../plan/plan";
 import { loadPicture, samplePicture } from "../tools/picture";
 import sampleUrl from "../tools/sample.png";
 
 const HOLE = 264;
-const WIDEST = 21;
+/** Largest preview, in blocks: fewer on a phone, where the windows are small. */
+const widest = () => (matchMedia("(max-width: 655px)").matches ? 25 : 49);
 
 export function Home() {
   useTitle("Minecraft Playground");
+  // All three previews move to one clock, so they stay in step.
+  const [start] = useState(() => performance.now());
   return (
     <main className="home">
       <div className="intro">
@@ -26,13 +28,13 @@ export function Home() {
       <MyBuilds />
       <div className="doors">
         <Door href="/circle" tool="circle" name="Circles" text="Towers, wells, arenas. Up to 256 blocks across.">
-          <CirclePreview />
+          <CirclePreview start={start} />
         </Door>
         <Door href="/dome" tool="dome" name="Domes" text="A plan for every level, plus the whole thing in 3D.">
-          <DomePreview />
+          <DomePreview start={start} />
         </Door>
         <Door href="/image" tool="picture" name="Pictures" text="Turn any image into block art with a shopping list.">
-          <PicturePreview />
+          <PicturePreview start={start} />
         </Door>
       </div>
     </main>
@@ -51,32 +53,28 @@ function Door(props: { href: string; tool: string; name: string; text: string; c
   );
 }
 
-const odd = (n: number) => 2 * Math.round((n - 1) / 2) + 1;
-/** Shapes grow from 1 to 21 blocks across, in a window 22 blocks wide: room to overshoot. */
-const shapeAcross = (air: number) => 1 + (WIDEST - 1) * air;
-const shapeSize = (across: number) => Math.min(WIDEST, odd(across));
-const SHARPEST = 44;
+/** One to three blocks sit small in the window. From five up, the plan fills it. */
+const widthFor = (blocks: number) => Math.min(0.955, blocks * 0.2);
 
-function CirclePreview() {
-  const frame = useCallback((air: number) => {
-    const across = shapeAcross(air);
-    const size = shapeSize(across);
-    return { size, width: across / (WIDEST + 1), plan: () => shapePlan(makeCircle(size)) };
+function CirclePreview({ start }: { start: number }) {
+  const frame = useCallback((ms: number) => {
+    const size = blocksAt(spring(ms), widest());
+    return { key: `${size}`, width: widthFor(size), plan: () => shapePlan(makeCircle(size)) };
   }, []);
-  return <Preview frame={frame} />;
+  return <Preview start={start} frame={frame} />;
 }
 
-function DomePreview() {
-  const frame = useCallback((air: number) => {
-    const across = shapeAcross(air);
-    const size = shapeSize(across);
-    return { size, width: across / (WIDEST + 1), plan: () => shapePlan(domeSection(makeDome(size), 1)) };
+function DomePreview({ start }: { start: number }) {
+  const frame = useCallback((ms: number) => {
+    const turn = domeTurn(ms);
+    const size = blocksAt(turn.size, widest());
+    const level = 1 + Math.round((domeLevels(size) - 1) * turn.level);
+    return { key: `${size}:${level}`, width: widthFor(size), plan: () => shapePlan(domeLevelPlan(makeDome(size), level)) };
   }, []);
-  return <Preview frame={frame} grounded />;
+  return <Preview start={start} frame={frame} />;
 }
 
-function PicturePreview() {
-  const atlas = useAtlas();
+function PicturePreview({ start }: { start: number }) {
   const [picture, setPicture] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
     let live = true;
@@ -85,33 +83,40 @@ function PicturePreview() {
       live = false;
     };
   }, []);
-  // Grows in size and sharpens together.
+  // Sharpens from a single block, in flat colour so it stays readable this small.
   const frame = useMemo(
     () =>
       picture &&
-      ((air: number) => {
-        const size = Math.min(SHARPEST, Math.max(1, Math.round(1 + (SHARPEST - 1) * air)));
+      ((ms: number) => {
+        const size = blocksAt(spring(ms), widest());
         return {
-          size,
-          width: shapeAcross(air) / (WIDEST + 1),
-          plan: () => mosaicPlan(makeMosaic(samplePicture(picture, size), BLOCKS), atlas),
+          key: `${size}`,
+          width: widthFor(size),
+          plan: () => mosaicPlan(makeMosaic(samplePicture(picture, size), BLOCKS), null),
         };
       }),
-    [picture, atlas],
+    [picture],
   );
-  return <Preview frame={frame} />;
+  return <Preview start={start} frame={frame} gaps />;
 }
 
 interface Frame {
-  /** Plan size in blocks: each is drawn once and reused. */
-  size: number;
-  /** How much of the window's width it fills right now. */
+  /** Names the drawing: each is made once and reused. */
+  key: string;
+  /** How much of the window's width it fills. */
   width: number;
   plan: () => Plan;
 }
 
-/** A window that springs in and out. It holds still, full, for people who prefer less motion. */
-function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; grounded?: boolean }) {
+interface PreviewProps {
+  start: number;
+  frame: ((ms: number) => Frame) | null;
+  /** Separate the blocks with the window's colour rather than faint grid lines. */
+  gaps?: boolean;
+}
+
+/** An animated window. It holds still, full size, for people who prefer less motion. */
+function Preview({ start, frame, gaps }: PreviewProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dark = useDarkMode();
   const still = useReducedMotion();
@@ -121,11 +126,12 @@ function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; 
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || !frame) return;
     canvas.width = canvas.height = HOLE * 2;
-    const palette = { ...readPalette(canvas), line: "transparent" };
-    const drawn = new Map<number, HTMLCanvasElement>();
+    const colours = readPalette(canvas);
+    const palette = gaps ? { ...colours, line: colours.board } : colours;
+    const drawn = new Map<string, HTMLCanvasElement>();
 
-    const render = ({ size, plan: make }: Frame) => {
-      let image = drawn.get(size);
+    const render = ({ key, plan: make }: Frame) => {
+      let image = drawn.get(key);
       if (!image) {
         const plan = make();
         const cell = Math.floor((HOLE * 2) / plan.width);
@@ -133,26 +139,26 @@ function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; 
         image.width = plan.width * cell;
         image.height = plan.height * cell;
         paint(image.getContext("2d")!, plan, { col: 0, row: 0, cols: plan.width, rows: plan.height }, cell, palette);
-        drawn.set(size, image);
+        drawn.set(key, image);
       }
       return image;
     };
 
     let request = 0;
     const tick = (now: number) => {
-      const next = frame(still ? 1 : spring(now));
+      // Half a cycle in is full size at ground level.
+      const next = frame(still ? SPRING_MS / 2 - 1 : Math.max(0, now - start));
       const image = render(next);
       const width = next.width * canvas.width;
       const height = (width * image.height) / image.width;
-      const top = grounded ? canvas.height - height : (canvas.height - height) / 2;
       ctx.fillStyle = palette.board;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image, (canvas.width - width) / 2, top, width, height);
+      ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
       if (!still) request = requestAnimationFrame(tick);
     };
     tick(performance.now());
     return () => cancelAnimationFrame(request);
-  }, [frame, grounded, dark, still]);
+  }, [start, frame, gaps, dark, still]);
 
   return <canvas ref={ref} className="hole" aria-hidden="true" />;
 }
