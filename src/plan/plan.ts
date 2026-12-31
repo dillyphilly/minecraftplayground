@@ -135,6 +135,24 @@ export function paint(
   for (let r = 0; r <= area.rows; r++) ctx.fillRect(0, Math.min(r * size, area.rows * size - thick), area.cols * size, thick);
 }
 
+/** A small picture of the whole plan, for lists. */
+export function thumbnail(plan: Plan, palette: Palette, px = 112): string {
+  const full = document.createElement("canvas");
+  const size = Math.max(1, Math.ceil((px * 2) / Math.max(plan.width, plan.height)));
+  full.width = plan.width * size;
+  full.height = plan.height * size;
+  paint(full.getContext("2d")!, plan, { col: 0, row: 0, cols: plan.width, rows: plan.height }, size, {
+    ...palette,
+    line: "transparent",
+  });
+  const small = document.createElement("canvas");
+  const scale = px / Math.max(full.width, full.height);
+  small.width = Math.max(1, Math.round(full.width * scale));
+  small.height = Math.max(1, Math.round(full.height * scale));
+  small.getContext("2d")!.drawImage(full, 0, 0, small.width, small.height);
+  return small.toDataURL("image/png");
+}
+
 /** Saves a plan as a picture big enough to read on another screen. */
 export function savePlan(plan: Plan, palette: Palette, name: string) {
   const size = Math.max(8, Math.min(24, Math.floor(4096 / Math.max(plan.width, plan.height))));

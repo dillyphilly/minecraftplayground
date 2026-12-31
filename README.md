@@ -10,6 +10,8 @@ Block-by-block plans for circles, domes and pictures in Minecraft.
 - **Domes** up to 128 blocks across, with a plan for each level and a 3D view.
 - **Pictures** matched to 222 blocks, with a shopping list and material filters.
 
+"Save build" keeps a plan, its picture and filters, and your place in it under My builds on the home page. Builds are stored in the browser, on that device only.
+
 Every plan has a "Build it" view that walks you through it one row or column at a time and remembers where you stopped. It installs to a phone's home screen and works offline. Pictures never leave the device.
 
 ## Run it

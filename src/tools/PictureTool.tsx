@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { NO_FILTER, filterBlocks, type BlockFilter } from "../core/blocks";
 import { MAX_MOSAIC, countMosaic, makeMosaic } from "../core/mosaic";
-import { readStored, useTitle, useUrlNumber, writeStored } from "../lib/hooks";
+import { buildId, type Settings } from "../lib/builds";
+import { useTitle, useUrlNumber, useView } from "../lib/hooks";
+import { readStored, writeStored } from "../lib/storage";
 import { useAtlas } from "../plan/atlas";
 import { Board } from "../plan/Board";
 import { mosaicPlan } from "../plan/plan";
@@ -52,16 +54,27 @@ export function PictureTool() {
   const { picture, id, change } = usePicture();
   const [size, setSize] = useUrlNumber("r", 48, 1, MAX_MOSAIC);
   const [filter, setFilter] = useState<BlockFilter>(() => readStored("filter", NO_FILTER));
-  const [view, setView] = useState<"plan" | "build">("plan");
+  const [view, setView] = useView<"plan" | "build">("plan");
   const atlas = useAtlas();
 
-  useEffect(() => writeStored("filter", filter), [filter]);
+  useEffect(() => {
+    writeStored("filter", filter);
+  }, [filter]);
 
   const pool = useMemo(() => filterBlocks(filter), [filter]);
   const pixels = useMemo(() => picture && samplePicture(picture, size), [picture, size]);
   const mosaic = useMemo(() => pixels && makeMosaic(pixels, pool), [pixels, pool]);
   const plan = useMemo(() => mosaic && mosaicPlan(mosaic, atlas), [mosaic, atlas]);
   const counts = useMemo(() => (mosaic ? countMosaic(mosaic) : []), [mosaic]);
+
+  const settings: Settings | null = mosaic && {
+    tool: "picture",
+    size,
+    width: mosaic.width,
+    height: mosaic.height,
+    pictureId: id,
+    filter,
+  };
 
   return (
     <main className="tool" data-tool="picture">
@@ -79,16 +92,16 @@ export function PictureTool() {
         )}
       </section>
       <section className="tool-plan" aria-label="Plan">
-        {mosaic && plan ? (
+        {picture && mosaic && plan && settings ? (
           <>
             <div className="tool-bar">
               <ViewSwitch views={VIEWS} current={view} onChange={setView} />
-              <PlanActions plan={plan} fileName={`picture-${mosaic.width}x${mosaic.height}`} />
+              <PlanActions plan={plan} fileName={`picture-${mosaic.width}x${mosaic.height}`} settings={settings} picture={picture} />
             </div>
             {view === "plan" ? (
               <Board plan={plan} label={`Your picture in blocks, ${mosaic.width} wide and ${mosaic.height} high`} />
             ) : (
-              <PictureBuild mosaic={mosaic} plan={plan} planKey={`${id}:${mosaic.width}x${mosaic.height}`} />
+              <PictureBuild buildId={buildId(settings)} mosaic={mosaic} plan={plan} planKey={`${id}:${mosaic.width}x${mosaic.height}`} />
             )}
           </>
         ) : (

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { MAX_DOME, domeLevelPlan, domeLevels, makeDome } from "../core/dome";
-import { useTitle, useUrlNumber } from "../lib/hooks";
+import { buildId } from "../lib/builds";
+import { useTitle, useUrlNumber, useView } from "../lib/hooks";
 import { Board } from "../plan/Board";
 import { shapePlan } from "../plan/plan";
 import { Facts } from "../ui/Facts";
@@ -23,12 +24,13 @@ export function DomeTool() {
   useTitle("Domes | Minecraft Playground");
   const [diameter, setDiameter] = useUrlNumber("d", 25, 1, MAX_DOME);
   const [savedLevel, setLevel] = useUrlNumber("level", 1, 1, domeLevels(MAX_DOME));
-  const [view, setView] = useState<"plan" | "model" | "build">("plan");
+  const [view, setView] = useView<"plan" | "model" | "build">("plan");
 
   const dome = useMemo(() => makeDome(diameter), [diameter]);
   const level = Math.min(savedLevel, dome.levels);
   const grid = useMemo(() => domeLevelPlan(dome, level), [dome, level]);
   const plan = useMemo(() => shapePlan(grid), [grid]);
+  const settings = { tool: "dome", diameter, level } as const;
   const levelBlocks = dome.blocksPerLevel[level - 1];
 
   return (
@@ -47,7 +49,7 @@ export function DomeTool() {
       <section className="tool-plan" aria-label="Plan">
         <div className="tool-bar">
           <ViewSwitch views={VIEWS} current={view} onChange={setView} />
-          <PlanActions plan={plan} fileName={`dome-${diameter}-level-${level}`} shareable />
+          <PlanActions plan={plan} fileName={`dome-${diameter}-level-${level}`} settings={settings} shareable />
         </div>
         {view === "plan" && (
           <Board plan={plan} label={`Level ${level} of a dome ${diameter} blocks across, made of ${levelBlocks} blocks, seen from above`} />
@@ -60,6 +62,7 @@ export function DomeTool() {
         {view === "build" && (
           <ShapeBuild
             tool="dome"
+            buildId={buildId(settings)}
             planKey={`${diameter}:${level}`}
             grid={grid}
             plan={plan}

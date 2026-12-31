@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { MAX_CIRCLE, makeCircle } from "../core/circle";
 import { countBlocks } from "../core/grid";
-import { useTitle, useUrlNumber } from "../lib/hooks";
+import { buildId } from "../lib/builds";
+import { useTitle, useUrlNumber, useView } from "../lib/hooks";
 import { Board } from "../plan/Board";
 import { shapePlan } from "../plan/plan";
 import { Facts } from "../ui/Facts";
@@ -18,10 +19,11 @@ const VIEWS = [
 export function CircleTool() {
   useTitle("Circles | Minecraft Playground");
   const [diameter, setDiameter] = useUrlNumber("d", 31, 1, MAX_CIRCLE);
-  const [view, setView] = useState<"plan" | "build">("plan");
+  const [view, setView] = useView<"plan" | "build">("plan");
 
   const grid = useMemo(() => makeCircle(diameter), [diameter]);
   const plan = useMemo(() => shapePlan(grid), [grid]);
+  const settings = { tool: "circle", diameter } as const;
   const total = useMemo(() => countBlocks(grid.cells), [grid]);
 
   return (
@@ -39,12 +41,12 @@ export function CircleTool() {
       <section className="tool-plan" aria-label="Plan">
         <div className="tool-bar">
           <ViewSwitch views={VIEWS} current={view} onChange={setView} />
-          <PlanActions plan={plan} fileName={`circle-${diameter}`} shareable />
+          <PlanActions plan={plan} fileName={`circle-${diameter}`} settings={settings} shareable />
         </div>
         {view === "plan" ? (
           <Board plan={plan} label={`Circle ${diameter} blocks across, made of ${total} blocks`} />
         ) : (
-          <ShapeBuild tool="circle" planKey={String(diameter)} grid={grid} plan={plan} shape="circle" />
+          <ShapeBuild tool="circle" buildId={buildId(settings)} planKey={String(diameter)} grid={grid} plan={plan} shape="circle" />
         )}
       </section>
       <section className="tool-more">

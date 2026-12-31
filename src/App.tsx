@@ -32,7 +32,10 @@ export function App() {
 
 function Header() {
   const [path] = useLocation();
-  useEffect(() => scrollTo(0, 0), [path]);
+  // Braces matter: newer browsers return a promise from scrollTo, which React would try to call.
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [path]);
   return (
     <header className="header">
       <Link href="/" className="brand" aria-label="Minecraft Playground home">

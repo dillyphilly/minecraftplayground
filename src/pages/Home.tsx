@@ -4,6 +4,7 @@ import { BLOCKS } from "../core/blocks";
 import { makeCircle } from "../core/circle";
 import { domeSection, makeDome } from "../core/dome";
 import { makeMosaic } from "../core/mosaic";
+import { MyBuilds } from "./MyBuilds";
 import { useDarkMode, useReducedMotion, useTitle } from "../lib/hooks";
 import { pingPong } from "../lib/pingPong";
 import { useAtlas } from "../plan/atlas";
@@ -22,6 +23,7 @@ export function Home() {
         <h1>Minecraft Playground</h1>
         <p>Plans for circles, domes and pictures. Pick a size, then build it one row at a time while you play.</p>
       </div>
+      <MyBuilds />
       <div className="doors">
         <Door href="/circle" tool="circle" name="Circles" text="Towers, wells, arenas. Up to 256 blocks across.">
           <CirclePreview />

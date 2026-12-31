@@ -12,6 +12,8 @@ const CLOSE_UP = 21;
 
 interface ShapeBuildProps {
   tool: string;
+  /** The saved build this plan belongs to, if it has been saved. */
+  buildId: string;
   /** Identifies this plan, so progress is kept for it. */
   planKey: string;
   grid: Grid;
@@ -24,10 +26,10 @@ interface ShapeBuildProps {
 }
 
 /** Follow a round plan: one quarter, row by row, then repeat it. */
-export function ShapeBuild({ tool, planKey, grid, plan, shape, title = "", finish }: ShapeBuildProps) {
+export function ShapeBuild({ tool, buildId, planKey, grid, plan, shape, title = "", finish }: ShapeBuildProps) {
   const guide = useMemo(() => quarterGuide(grid), [grid]);
   const total = guide.rows.length + (guide.repeats ? 1 : 0);
-  const [step, setStep] = useProgress(tool, planKey, total);
+  const [step, setStep] = useProgress(tool, planKey, total, buildId);
   const [closeUp, setCloseUp] = useState(true);
 
   const current = guide.rows.at(step);

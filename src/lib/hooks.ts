@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
+import { findBuild, keepPlace, type Place } from "./builds";
+import { readStored, writeStored } from "./storage";
+
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 function useMedia(query: string): boolean {
@@ -37,37 +40,23 @@ export function useUrlNumber(name: string, initial: number, min: number, max: nu
   return [value, setValue] as const;
 }
 
-const PREFIX = "minecraft-playground:";
-
-export function readStored<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(PREFIX + key);
-    return raw === null ? fallback : (JSON.parse(raw) as T);
-  } catch {
-    return fallback;
-  }
-}
-
-export function writeStored(key: string, value: unknown) {
-  try {
-    if (value === null) localStorage.removeItem(PREFIX + key);
-    else localStorage.setItem(PREFIX + key, JSON.stringify(value));
-  } catch {
-    // Private mode or full storage: the app still works, it just won't remember.
-  }
-}
-
-/** The step reached in a build. Each plan (`key`) remembers its own. */
-export function useProgress(tool: string, key: string, total: number) {
-  type Saved = { key: string; step: number };
-  const [saved, setSaved] = useState(() => readStored<Saved>(`step:${tool}`, { key, step: 0 }));
-  const step = saved.key === key ? clamp(saved.step, 0, total - 1) : 0;
+/** The step reached in a build. Each plan (`key`) remembers its own, and saved builds keep theirs. */
+export function useProgress(tool: string, key: string, total: number, id: string) {
+  const [saved, setSaved] = useState(() => readStored<Place | null>(`step:${tool}`, null));
+  const known = saved?.key === key ? saved : findBuild(id)?.place;
+  const step = known?.key === key ? clamp(known.step, 0, total - 1) : 0;
   const setStep = (next: number) => {
     const value = { key, step: clamp(next, 0, total - 1) };
     setSaved(value);
     writeStored(`step:${tool}`, value);
+    keepPlace(id, value);
   };
   return [step, setStep] as const;
+}
+
+/** Plan or build? A saved build can ask to open straight into building. */
+export function useView<T extends string>(initial: T) {
+  return useState<T>(() => (history.state?.view as T | undefined) ?? initial);
 }
 
 /** Keeps the screen on while `active`, so a phone beside the game doesn't go dark. */

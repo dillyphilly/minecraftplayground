@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { buildId, placeFor } from "../src/lib/builds";
 import { pingPong } from "../src/lib/pingPong";
 import { makeCircle } from "../src/core/circle";
 import { quarterGuide } from "../src/core/steps";
@@ -69,4 +70,15 @@ test("rows say how far to start from the centre line", () => {
 
 test("the home page animation never pauses at either end", () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7].map((t) => pingPong(t, 4))).toEqual([0, 1, 2, 3, 2, 1, 0, 1]);
+});
+
+test("a saved build is recognised by its settings, and only takes its own place", () => {
+  const picture = { tool: "picture", size: 4, width: 4, height: 3, pictureId: 7 } as const;
+  const a = { ...picture, filter: { materials: ["wood", "stone"], excluded: [] } };
+  const b = { ...picture, filter: { materials: ["stone", "wood"], excluded: [] } };
+  expect(buildId(a)).toBe(buildId(b));
+  expect(placeFor(a, { key: "7:4x3", step: 2 })?.step).toBe(2);
+  const dome = { tool: "dome", diameter: 2, level: 1 } as const;
+  expect(placeFor(dome, { key: "2:1", step: 1 })?.step).toBe(1);
+  expect(placeFor(dome, { key: "25:1", step: 1 })).toBeNull();
 });
