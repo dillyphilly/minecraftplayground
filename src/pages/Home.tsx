@@ -6,7 +6,7 @@ import { domeSection, makeDome } from "../core/dome";
 import { makeMosaic } from "../core/mosaic";
 import { MyBuilds } from "./MyBuilds";
 import { useDarkMode, useReducedMotion, useTitle } from "../lib/hooks";
-import { breath } from "../lib/breath";
+import { spring } from "../lib/spring";
 import { useAtlas } from "../plan/atlas";
 import { mosaicPlan, paint, readPalette, shapePlan, type Plan } from "../plan/plan";
 import { loadPicture, samplePicture } from "../tools/picture";
@@ -108,7 +108,7 @@ interface Frame {
   plan: () => Plan;
 }
 
-/** A window that breathes. It holds still, full, for people who prefer less motion. */
+/** A window that springs in and out. It holds still, full, for people who prefer less motion. */
 function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; grounded?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dark = useDarkMode();
@@ -138,7 +138,7 @@ function Preview({ frame, grounded }: { frame: ((air: number) => Frame) | null; 
 
     let request = 0;
     const tick = (now: number) => {
-      const next = frame(still ? 1 : breath(now));
+      const next = frame(still ? 1 : spring(now));
       const image = render(next);
       const width = next.width * canvas.width;
       const height = (width * image.height) / image.width;
