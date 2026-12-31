@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { MAX_DOME, domeLevelPlan, domeLevels, makeDome } from "../core/dome";
 import { buildId } from "../lib/builds";
 import { useTitle, useUrlNumber, useView } from "../lib/hooks";
+import { reloadOnce } from "../lib/reloadOnce";
 import { Board } from "../plan/Board";
 import { shapePlan } from "../plan/plan";
 import { Facts } from "../ui/Facts";
@@ -12,7 +13,13 @@ import { LevelPicker } from "./LevelPicker";
 import { ShapeBuild } from "./ShapeBuild";
 
 // three.js is large, so it only loads when someone opens the 3D view.
-const DomeModel = lazy(() => import("./DomeModel"));
+const DomeModel = lazy(() =>
+  reloadOnce(() => import("./DomeModel"), "model", { default: Unavailable }),
+);
+
+function Unavailable() {
+  return <div className="board">The 3D view didn't load. Check your connection, then reopen the app.</div>;
+}
 
 const VIEWS = [
   { id: "plan", name: "Plan" },

@@ -252,8 +252,6 @@ a.button { display: inline-flex; align-items: center; justify-content: center; c
 }
 .feedback textarea { resize: vertical; }
 .feedback a { color: inherit; }
-.feedback .hint { overflow-wrap: anywhere; }
-.feedback [role="alert"] .hint { display: block; }
 .feedback .button.primary { min-width: 9rem; }
 .trap { position: absolute; left: -100vw; }
 

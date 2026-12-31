@@ -1,0 +1,9 @@
+{
+  "name": "minecraft-playground-feedback",
+  "compatibility_date": "2026-12-29",
+  "main": "worker.ts",
+  "send_email": [{ "name": "EMAIL" }],
+  "observability": { "enabled": true },
+  "workers_dev": false,
+  "routes": [{ "pattern": "feedback.dillyphilly.dev", "custom_domain": true }]
+}

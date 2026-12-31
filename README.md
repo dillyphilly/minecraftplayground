@@ -40,3 +40,7 @@ Pushing to `main` tests, builds and deploys to GitHub Pages. In the repository's
 `tests/original.test.ts` checks shapes, block counts, build steps and colour matches against output recorded from the first version, [drphilllips/minecraft-playground](https://github.com/drphilllips/minecraft-playground).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+## Feedback form
+
+The form posts to a small Cloudflare Worker in `feedback-worker/`, which emails it through Email Routing on dillyphilly.dev. In Cloudflare, connect this repository to a Worker named `minecraft-playground-feedback` with `feedback-worker` as its root directory, then add a secret named `CONTACT_TO` set to a verified Email Routing destination address.

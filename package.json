@@ -12,7 +12,7 @@
     "build": "tsc --noEmit && vite build && node scripts/pages.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src tests scripts",
+    "lint": "oxlint src tests scripts feedback-worker",
     "assets": "node scripts/assets.mjs"
   },
   "dependencies": {
