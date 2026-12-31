@@ -10,6 +10,8 @@ export function Feedback() {
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [trap, setTrap] = useState("");
+  // What went wrong, in the service's own words, so a report of it can be acted on.
+  const [reason, setReason] = useState("");
   const [state, setState] = useState<"writing" | "sending" | "sent" | "failed">("writing");
 
   async function send(e: SyntheticEvent) {
@@ -20,7 +22,8 @@ export function Feedback() {
       await sendFeedback({ kind, message: message.trim(), email: email.trim(), trap });
       setMessage("");
       setState("sent");
-    } catch {
+    } catch (error) {
+      setReason(error instanceof Error ? error.message : String(error));
       setState("failed");
     }
   }
@@ -63,6 +66,7 @@ export function Feedback() {
         {state === "failed" && (
           <p role="alert">
             That didn't send. Your message is still here, so try again, or <a href={mail}>email it instead</a>.
+            <span className="hint">Details: {reason}</span>
           </p>
         )}
         <button type="submit" className="button primary" disabled={state === "sending"}>
